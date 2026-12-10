@@ -14,7 +14,7 @@ for r in src['items']:
     if r.get('top'): o['top']=1
     import re as _r
     m=_r.search(r'https?://[^\s<>"\']+',(r.get('url') or '')+' '+(r.get('notes') or ''))
-    if m and not DENY.search(m.group(0)) and 'icloud.com' not in m.group(0): o['url']=m.group(0).rstrip(').,;')
+    if m and not DENY.search(m.group(0)) and not _r.search(r'icloud\.com|dropbox\.com|notion\.(so|com)|meet\.google|docs\.google|drive\.google|trello\.com|claude\.ai|chatgpt\.com|perplexity\.ai|share\.google|wa\.me|whatsapp|mailto:|github\.io',m.group(0)): o['url']=m.group(0).rstrip(').,;')
     out.append(o)
 json.dump({'generado':'2026-12-10','fuente':'tu Mac (EventKit)','total':src['total'],'privadas':priv,'filtrados':skip,'items':out},open('publico4.json','w'),ensure_ascii=False)
 print(len(out),'with parent',sum('parent' in o for o in out),'priv',priv,'skip',skip)
