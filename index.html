@@ -41,6 +41,7 @@ h1{font-size:clamp(34px,5vw,48px)}
 .pickx{position:absolute;top:10px;right:10px;min-height:34px;width:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent!important;border:1px solid var(--line)!important;color:var(--soft)!important}
 .pick .tag{margin-right:40px}
 #hoyImp li,#hoySecB li{display:flex;align-items:center;gap:6px}
+.hoyul{min-height:8px}body.dragmode .hoyul{min-height:48px;border-radius:12px;outline:2px dashed rgba(208,65,126,.35);outline-offset:2px}
 #hoyImp li label,#hoySecB li label{flex:1}
 a.lnk{color:#0284c7;word-break:break-all}
 a.lchip{display:inline-block;font-size:13px;font-weight:600;color:#0284c7;text-decoration:none;border:1px solid currentColor;border-radius:999px;padding:1px 8px;margin-left:4px;white-space:nowrap}
@@ -149,7 +150,7 @@ textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;border-
 <section class="hoy" aria-labelledby="hoyH">
   <h2 id="hoyH">Hoy</h2>
   <p class="note">Lo que vence hoy o ya ha vencido, como la lista Hoy de Recordatorios.</p>
-  <h3 class="h3">Imprescindibles</h3>
+  <h3 class="h3 hoyImpH">Imprescindibles</h3>
   <div id="hoyImp"></div>
   <details class="grp sec2"><summary><span class="gn">Secundarias</span><small id="hoySecN"></small><span class="chev"></span></summary><div class="gin" id="hoySecB"></div></details>
 </section>
@@ -347,12 +348,12 @@ function render(){
   $("prog").style.width=(n?dn/n*100:0)+"%";
   /* Hoy: lo que vence hoy o ya ha vencido, como la lista Hoy de Recordatorios */
   const hoyL=items.filter(i=>i.due&&i.due<=TODAY&&!hidden(i)&&!gone(i)).map(i=>({i,b:benefit(i)})).sort((x,y)=>((isDone(x.i)?1:0)-(isDone(y.i)?1:0))||y.b.s-x.b.s||(x.i.due<y.i.due?-1:x.i.due>y.i.due?1:0));
-  const fc={},imp=hoyL.filter(x=>!routine(x.i)&&!isDone(x.i)&&x.b.s>=4&&((fc[x.i.fam]=(fc[x.i.fam]||0)+1)<=2)).slice(0,5),impIds=new Set(imp.map(x=>x.i.id)),sec=hoyL.filter(x=>!impIds.has(x.i.id));
+  const fc={},imp=hoyL.filter(x=>!routine(x.i)&&!isDone(x.i)&&x.b.s>=4&&((fc[x.i.fam]=(fc[x.i.fam]||0)+1)<=2)).slice(0,5),impIds0=new Set(imp.map(x=>x.i.id)),HC=ld("rec-hoyclase",{}),imp2=hoyL.filter(x=>HC[x.i.id]==="imp"||(impIds0.has(x.i.id)&&HC[x.i.id]!=="sec")),impIds=new Set(imp2.map(x=>x.i.id)),sec=hoyL.filter(x=>!impIds.has(x.i.id));
   const hord=(arr,k)=>{const to=tord[k]||[],tx=id=>{const n=to.indexOf(id);return n<0?1e9:n};return arr.map((x,n)=>[x,n]).sort((a,b)=>tx(a[0].i.id)-tx(b[0].i.id)||a[1]-b[1]).map(a=>a[0])};
   const hli=x=>{const i=x.i,d=isDone(i);return`<li class="${d?"done":""}" data-id="${esc(i.id)}"><input type="checkbox" id="h${esc(i.id)}" data-done="${esc(i.id)}"${d?" checked":""}><label for="h${esc(i.id)}">${T(i)}<span class="meta">${esc(FAM[i.fam])}${i.due<TODAY?" · desde el "+fmt(i.due):" · hoy"}${i.time?" · "+esc(i.time):""}</span></label><button type="button" class="go" data-goto="${esc(i.id)}" aria-label="Ir a su sección">›</button><span class="tl"><span class="grip" data-drag="task" role="button" tabindex="-1" aria-label="Arrastrar para mover">${GRIP}</span></span></li>`};
-  $("hoyImp").innerHTML=imp.length?`<ul data-sk="hoy:imp">${hord(imp,"hoy:imp").map(hli).join("")}</ul>`:`<p class="note">Hoy no hay nada imprescindible. Buen día para avanzar con la propuesta de arriba.</p>`;
+  $("hoyImp").innerHTML=`<ul data-sk="hoy:imp" class="hoyul">${hord(imp2,"hoy:imp").map(hli).join("")}</ul>`+(imp2.length?"":`<p class="note">Hoy no hay nada imprescindible. Puedes arrastrar aquí con ⠿ una de Secundarias.</p>`);
   $("hoySecN").textContent=sec.filter(x=>!isDone(x.i)).length;
-  $("hoySecB").innerHTML=sec.length?`<ul data-sk="hoy:sec">${hord(sec,"hoy:sec").map(hli).join("")}</ul>`:`<p class="note">Nada más para hoy.</p>`;
+  $("hoySecB").innerHTML=`<ul data-sk="hoy:sec" class="hoyul">${hord(sec,"hoy:sec").map(hli).join("")}</ul>`+(sec.length?"":`<p class="note">Nada más para hoy.</p>`);
   const q=norm($("q").value),ver=$("ver").value;
   const show=i=>!hidden(i)&&(!q||norm(i.title).includes(q))&&(ver==="todo"||(ver==="fecha"&&i.due)||(ver==="hoy"&&i.due&&i.due<=TODAY));
   let html="",total=0,doneN=0;
@@ -458,8 +459,19 @@ document.addEventListener("pointerdown",e=>{const g=e.target.closest(".grip");if
 document.addEventListener("pointermove",e=>{if(!drag)return;e.preventDefault();
   const u=document.elementFromPoint(e.clientX,e.clientY),t=u&&u.closest(DSEL[drag.type]);
   if(intoAt(u)){drag.cy=e.clientY;drag.cx=e.clientX;if(!drag.raf)drag.raf=requestAnimationFrame(autoScroll);return}
+  hoyCross(u,e.clientY);
   if(t&&t!==drag.el&&t.parentElement===drag.parent){const r=t.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;const ref=after?t.nextElementSibling:t;if(ref!==drag.el&&ref!==drag.el.nextElementSibling){drag.parent.insertBefore(drag.el,ref);drag.moved=true}}
   drag.cy=e.clientY;drag.cx=e.clientX;if(!drag.raf)drag.raf=requestAnimationFrame(autoScroll)},{passive:false});
+/* Hoy: pasar entre Imprescindibles y Secundarias */
+function hoyCross(u,y){if(!drag||drag.type!=="task"||!u||!drag.parent.classList.contains("hoyul"))return;
+  const ui=$("hoyImp").querySelector("ul.hoyul"),us=$("hoySecB").querySelector("ul.hoyul"),sd=$("hoySecB").closest("details");
+  let tg=null,head=false;
+  if(u.closest("#hoyImp")||u.closest(".hoyImpH"))tg=ui,head=!!u.closest(".hoyImpH");else if(u.closest("#hoySecB"))tg=us;else if(sd&&u.closest("details.sec2>summary"))tg=us,head=true;
+  if(!tg||tg===drag.parent)return;
+  const li=u.closest("li[data-id]");
+  if(li&&li.parentElement===tg){const r=li.getBoundingClientRect();tg.insertBefore(drag.el,y>r.top+r.height/2?li.nextElementSibling:li)}
+  else if(head&&tg===us)tg.insertBefore(drag.el,tg.firstChild);else tg.appendChild(drag.el);
+  drag.parent=tg;drag.moved=true;if(tg===us&&sd&&!sd.open)sd.open=true}
 function intoAt(u){if(!(drag.type==="task"&&drag.el.closest("#fams")))return false;{const isP=drag.el.classList.contains("ptask"),cur=drag.el.parentElement.closest("li.ptask"),cg=drag.el.closest("details.grp"),cf=drag.el.closest("details.fam");
     const h=u&&u.closest(isP?"details.grp>summary, details.fam>summary":"li.ptask>.prow, li[data-hdr], details.grp>summary, details.fam>summary");let tg=null,val=null;
     if(h){if(h.matches("summary")){const d=h.parentElement;if(d.classList.contains("grp")){if(d!==cg||cur){tg=h;val="g:"+d.dataset.g}}else if(d.dataset.f&&!d.classList.contains("lock")){if(d!==cf||cur||cg){tg=h;val="f:"+d.dataset.f}}}
@@ -467,13 +479,14 @@ function intoAt(u){if(!(drag.type==="task"&&drag.el.closest("#fams")))return fal
     if(drag.into&&drag.into!==tg){drag.into.classList.remove("dropin");drag.into=null;drag.val=null}
     if(tg){drag.into=tg;drag.val=val;tg.classList.add("dropin");return true}}return false}
 function autoScroll(){if(!drag){return}drag.raf=0;const y=drag.cy,z=80;let dy=0;if(y<z)dy=-Math.ceil((z-y)/6);else if(y>innerHeight-z)dy=Math.ceil((y-innerHeight+z)/6);
-  if(dy){scrollBy(0,dy);const u=document.elementFromPoint(drag.cx,Math.min(Math.max(y,1),innerHeight-1));if(intoAt(u)){drag.raf=requestAnimationFrame(autoScroll);return}const t=u&&u.closest(DSEL[drag.type]);if(t&&t!==drag.el&&t.parentElement===drag.parent){const r=t.getBoundingClientRect(),after=y>r.top+r.height/2;const ref=after?t.nextElementSibling:t;if(ref!==drag.el&&ref!==drag.el.nextElementSibling){drag.parent.insertBefore(drag.el,ref);drag.moved=true}}drag.raf=requestAnimationFrame(autoScroll)}}
+  if(dy){scrollBy(0,dy);const u=document.elementFromPoint(drag.cx,Math.min(Math.max(y,1),innerHeight-1));if(intoAt(u)){drag.raf=requestAnimationFrame(autoScroll);return}hoyCross(u,y);const t=u&&u.closest(DSEL[drag.type]);if(t&&t!==drag.el&&t.parentElement===drag.parent){const r=t.getBoundingClientRect(),after=y>r.top+r.height/2;const ref=after?t.nextElementSibling:t;if(ref!==drag.el&&ref!==drag.el.nextElementSibling){drag.parent.insertBefore(drag.el,ref);drag.moved=true}}drag.raf=requestAnimationFrame(autoScroll)}}
 function endDrag(){if(!drag)return;const d=drag;drag=null;d.el.classList.remove("dragging");document.body.classList.remove("dragmode");
   if(d.into){d.into.classList.remove("dropin");const id=d.el.dataset.id,to=d.val,nm=(d.into.matches("summary")?(d.into.querySelector(".gn,.fname")||d.into).textContent:d.into.querySelector("label").childNodes[0].textContent).trim();if(to.startsWith("g:"))openG[to.slice(2)]=true;if(to.startsWith("f:"))open[to.slice(2)]=true;const mv=ld("rec-mover",{}),prev=mv[id];mv[id]=to;sv("rec-mover",mv);if(!/^[gf]:/.test(to))openP[to]=true;CACHE=null;render();toast("Movida a «"+nm+"».",()=>{const m=ld("rec-mover",{});if(prev)m[id]=prev;else delete m[id];sv("rec-mover",m);CACHE=null;render()});return}
   if(!d.moved)return;
   if(d.type==="fam"){const keys=[...d.parent.querySelectorAll(":scope>details.fam[data-f]")].map(x=>x.dataset.f);let k=0;ORDER=ORDER.map(f=>keys.includes(f)?keys[k++]:f);sv("rec-orden",ORDER);setDisp()}
   if(d.type==="grp"){const f=d.el.closest("details.fam").dataset.f;gord[f]=[...d.parent.querySelectorAll(":scope>details.grp")].map(x=>x.dataset.g);sv("rec-gorden",gord)}
-  if(d.type==="task"){const sk=d.parent.dataset.sk;tord[sk]=[...d.parent.querySelectorAll(":scope>li[data-id]")].map(x=>x.dataset.id);sv("rec-torden2",tord)}
+  if(d.type==="task"&&d.parent.classList.contains("hoyul")){const HC=ld("rec-hoyclase",{});for(const [k,c] of [["hoy:imp","imp"],["hoy:sec","sec"]]){const ul=document.querySelector(`ul[data-sk="${k}"]`);if(!ul)continue;tord[k]=[...ul.querySelectorAll(":scope>li[data-id]")].map(x=>x.dataset.id);tord[k].forEach(id=>HC[id]=c)}sv("rec-hoyclase",HC);sv("rec-torden2",tord)}
+  else if(d.type==="task"){const sk=d.parent.dataset.sk;tord[sk]=[...d.parent.querySelectorAll(":scope>li[data-id]")].map(x=>x.dataset.id);sv("rec-torden2",tord)}
   render()}
 document.addEventListener("pointerup",endDrag);document.addEventListener("pointercancel",endDrag);
 $("hist").addEventListener("toggle",()=>renderHist(norm($("q").value)));
