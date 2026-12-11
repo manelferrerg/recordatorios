@@ -1,0 +1,21 @@
+name: Actualizar la web cada mañana
+on:
+  schedule:
+    - cron: "45 6 * * *"   # 7:45 en Madrid (invierno) / 8:45 (verano)
+  workflow_dispatch:        # botón «Run workflow» para hacerlo a mano
+permissions:
+  contents: write
+concurrency: actualizar
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rehacer y publicar la web
+        env:
+          CLAVE_WEB: ${{ secrets.CLAVE_WEB }}
+          CLAVE_DATOS: ${{ secrets.CLAVE_DATOS }}
+        run: bash auto/actualizar.sh
